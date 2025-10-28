@@ -1,0 +1,18 @@
+# Generated files (GitHub Actions에서 자동 생성)
+posts.json
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Dependencies (if any)
+node_modules/
+
+# Logs
+*.log
+npm-debug.log*
+

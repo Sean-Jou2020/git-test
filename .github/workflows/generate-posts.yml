@@ -1,0 +1,107 @@
+name: Generate Posts
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "pages/**"
+      - ".github/workflows/generate-posts.yml"
+  workflow_dispatch:
+
+jobs:
+  generate-posts:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+
+      - name: Generate posts.json
+        run: |
+          echo "Generating posts.json..."
+
+          cat > generate-posts.js << 'EOF'
+          const fs = require('fs');
+          const path = require('path');
+
+          const pagesDir = path.join(__dirname, 'pages');
+          const posts = [];
+
+          // Get all markdown files
+          const files = fs.readdirSync(pagesDir).filter(f => f.endsWith('.md'));
+
+          files.forEach(file => {
+            const filePath = path.join(pagesDir, file);
+            const content = fs.readFileSync(filePath, 'utf-8');
+            
+            // Parse front matter
+            const frontMatterRegex = /^---\s*\n([\s\S]*?)\n---\s*\n([\s\S]*)$/;
+            const match = content.match(frontMatterRegex);
+            
+            if (!match) return;
+            
+            const frontMatterText = match[1];
+            const frontMatter = {};
+            
+            // Parse YAML
+            const lines = frontMatterText.split('\n');
+            for (const line of lines) {
+              const colonIndex = line.indexOf(':');
+              if (colonIndex === -1) continue;
+              
+              const key = line.substring(0, colonIndex).trim();
+              let value = line.substring(colonIndex + 1).trim();
+              
+              // Remove quotes
+              if ((value.startsWith('"') && value.endsWith('"')) ||
+                  (value.startsWith("'") && value.endsWith("'"))) {
+                value = value.slice(1, -1);
+              }
+              
+              // Parse arrays
+              if (value.startsWith('[') && value.endsWith(']')) {
+                value = value.slice(1, -1).split(',').map(v => v.trim().slice(1, -1));
+              }
+              
+              frontMatter[key] = value;
+            }
+            
+            posts.push({
+              filename: file.replace('.md', ''),
+              ...frontMatter
+            });
+          });
+
+          fs.writeFileSync('posts.json', JSON.stringify(posts, null, 2));
+          console.log(\`Generated posts.json with \${posts.length} posts\`);
+          EOF
+
+          node generate-posts.js
+
+      - name: Check for changes
+        id: verify-changed
+        run: |
+          if [ -f posts.json ]; then
+            echo "changed=true" >> $GITHUB_OUTPUT
+          else
+            echo "changed=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Commit changes
+        if: steps.verify-changed.outputs.changed == 'true'
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add posts.json
+          git diff --staged --quiet || git commit -m "chore: auto-generate posts.json"
+          git push
