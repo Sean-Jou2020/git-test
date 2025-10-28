@@ -15,6 +15,7 @@
       renderTagFilter();
       renderPosts(filteredPosts);
       updatePostsCount(filteredPosts.length, posts.length);
+      setupWriteButton();
     } catch (error) {
       console.error("Failed to load posts:", error);
       document.getElementById("postsContainer").innerHTML =
@@ -50,6 +51,37 @@
     // Sort posts by date (newest first)
     posts.sort((a, b) => new Date(b.date) - new Date(a.date));
     filteredPosts = [...posts];
+  }
+
+  // Setup "Write" button to open GitHub new file page with template
+  function setupWriteButton() {
+    const btn = document.getElementById("writeButton");
+    if (!btn) return;
+
+    // GitHub new file link with prefilled path and content
+    // Uses GitHub UI to create new file under pages/ with default front matter
+    const repo = "Sean-Jou2020/git-test";
+    const branch = "main";
+    const defaultFileName = `new-post-${new Date()
+      .toISOString()
+      .slice(0, 10)}.md`;
+    const path = `pages/${defaultFileName}`;
+
+    const today = new Date().toISOString().slice(0, 10);
+    const template =
+      `---%0A` +
+      `title: "새 게시글 제목"%0A` +
+      `date: ${today}%0A` +
+      `tags: ["tag1", "tag2"]%0A` +
+      `category: "General"%0A` +
+      `description: "설명을 입력하세요"%0A` +
+      `---%0A%0A` +
+      `# 제목%0A%0A내용을 작성하세요.%0A`;
+
+    const url = `https://github.com/${repo}/new/${branch}?filename=${encodeURIComponent(
+      path
+    )}&value=${template}`;
+    btn.setAttribute("href", url);
   }
 
   // Render category filter buttons
